@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Movie Catalog</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-image: url('image.png');
+      background-size: cover;
+      background-repeat: no-repeat;
+      background-position: center center;
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 p-10">
+  <div class="max-w-3xl mx-auto">
+    <h1 class="text-4xl font-bold mb-6 text-center">Movie Catalog</h1>
+
+    <form id="movieForm" class="bg-white p-6 rounded shadow mb-6">
+      <input type="hidden" id="movieId" />
+      <div class="grid gap-4 mb-4">
+        <input class="border p-2 w-full" id="title" placeholder="Title" required />
+        <input class="border p-2 w-full" id="director" placeholder="Director" />
+        <input class="border p-2 w-full" id="genre" placeholder="Genre" />
+        <input class="border p-2 w-full" id="release_year" placeholder="Release Year" type="number" />
+        <input class="border p-2 w-full" id="rating" placeholder="Rating (e.g. 8.5)" type="number" step="0.1" />
+      </div>
+      <button class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded" type="submit">
+        Save Movie
+      </button>
+      <button type="button" id="cancelEdit" class="ml-2 text-sm text-gray-500 hidden">Cancel Edit</button>
+    </form>
+
+    <!-- Movies List -->
+    <div id="movies" class="grid grid-cols-1 gap-4"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('movieForm');
+    const movieIdField = document.getElementById('movieId');
+    const cancelEdit = document.getElementById('cancelEdit');
+    const fields = ['title', 'director', 'genre', 'release_year', 'rating'];
+
+    async function fetchMovies() {
+      const res = await fetch('/movies');
+      const movies = await res.json();
+      const container = document.getElementById('movies');
+      container.innerHTML = '';
+      movies.forEach(movie => {
+        container.innerHTML += `
+          <div class="bg-white p-4 shadow rounded relative">
+            <h2 class="text-xl font-semibold">${movie.title}</h2>
+            <p><strong>Director:</strong> ${movie.director}</p>
+            <p><strong>Genre:</strong> ${movie.genre}</p>
+            <p><strong>Year:</strong> ${movie.release_year}</p>
+            <p><strong>Rating:</strong> ${movie.rating}</p>
+            <div class="absolute top-2 right-2 space-x-2">
+              <button onclick='editMovie(${JSON.stringify(movie)})' class="text-blue-500">Edit</button>
+              <button onclick='deleteMovie(${movie.id})' class="text-red-500">Delete</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const movieData = {};
+      fields.forEach(f => movieData[f] = document.getElementById(f).value);
+
+      const id = movieIdField.value;
+      const method = id ? 'PUT' : 'POST';
+      const url = id ? `/movies/${id}` : '/movies';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(movieData)
+      });
+
+      if (res.ok) {
+        form.reset();
+        movieIdField.value = '';
+        cancelEdit.classList.add('hidden');
+        fetchMovies();
+      }
+    });
+
+    function editMovie(movie) {
+      movieIdField.value = movie.id;
+      fields.forEach(f => document.getElementById(f).value = movie[f]);
+      cancelEdit.classList.remove('hidden');
+    }
+
+    cancelEdit.addEventListener('click', () => {
+      form.reset();
+      movieIdField.value = '';
+      cancelEdit.classList.add('hidden');
+    });
+
+    async function deleteMovie(id) {
+      if (!confirm('Are you sure you want to delete this movie?')) return;
+      const res = await fetch(`/movies/${id}`, { method: 'DELETE' });
+      if (res.ok) fetchMovies();
+    }
+
+    fetchMovies();
+  </script>
+</body>
+</html>
